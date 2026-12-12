@@ -1,0 +1,13 @@
+.git
+.env
+.venv
+htmlcov
+__pycache__
+.devcontainer
+.eggs
+build
+dist
+*.egg-info
+.mypy_cache
+.ruff_cache
+.pytest_cache

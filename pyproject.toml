@@ -1,0 +1,160 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "gamest"
+dynamic = ["version"]
+description = "Tracks game play time."
+readme = "README.md"
+license = "GPL-3.0-or-later"
+license-files = ["COPYING"]
+requires-python = ">=3.11"
+keywords = ["games", "time-tracking"]
+authors = [
+  { name = "Tracy Poff", email = "tracy.poff@gmail.com" },
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Win32 (MS Windows)",
+  "Environment :: X11 Applications",
+  "Intended Audience :: End Users/Desktop",
+  "Topic :: Games/Entertainment",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: Implementation :: CPython",
+]
+dependencies = [
+  "appdirs",
+  "psutil~=7.2",
+  "requests",
+  "sqlalchemy>=2.0,<3.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/sopoforic/gamest"
+Issues = "https://github.com/sopoforic/gamest/issues"
+
+[project.gui-scripts]
+gamest = "gamest.app:main"
+
+# gamest_plugins is a namespace package shared with separately distributed
+# plugins: never add an __init__.py directly under src/gamest_plugins/.
+[tool.hatch.build.targets.wheel]
+packages = ["src/gamest", "src/gamest_plugins"]
+
+[tool.hatch.version]
+path = "src/gamest/__about__.py"
+
+[tool.hatch.envs.default]
+dependencies = [
+  "coverage[toml]>=6.5",
+  "pytest",
+  "pytest-cov",
+  "pytest-xdist[psutil]",
+]
+
+[tool.hatch.envs.default.scripts]
+test = "pytest tests -n auto --maxprocesses 8 {args}"
+cov = "pytest tests -n auto --maxprocesses 8 --cov --cov-report=term-missing {args}"
+
+[tool.hatch.envs.lint]
+dependencies = [
+  "black>=23.1.0",
+  "mypy>=1.0.0",
+  "pytest",
+  "ruff>=0.16,<0.17",
+]
+[tool.hatch.envs.lint.scripts]
+typing = "mypy --install-types --non-interactive {args:src/gamest src/gamest_plugins}"
+style = [
+  "ruff check {args:.}",
+  "black --check --diff {args:.}",
+]
+fmt = [
+  "black {args:.}",
+  "ruff check --fix {args:.}",
+  "style",
+]
+all = [
+  "style",
+  "typing",
+]
+
+[tool.black]
+target-version = ["py311"]
+line-length = 120
+skip-string-normalization = true
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+[tool.ruff.lint]
+select = [
+  "A", "ARG", "B", "C", "DTZ", "E", "EM", "F", "FBT", "I", "ICN", "ISC",
+  "N", "PLC", "PLE", "PLR", "PLW", "Q", "RUF", "S", "T", "TID", "UP", "W", "YTT",
+]
+ignore = [
+  # Allow boolean positional values in function calls, like `dict.get(... True)`
+  "FBT002", "FBT003",
+  # Ignore checks for possible passwords
+  "S105", "S106", "S107",
+  # Ignore complexity
+  "C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917",
+  "PLR2004",
+  # Quote style managed by black (skip-string-normalization = true)
+  "Q000",
+  # Allow string/f-string literals in exceptions
+  "EM101", "EM102", "EM103",
+  # Allow implicit string concatenation on one line
+  "ISC001",
+  # Allow print() in CLI and diagnostic code
+  "T201",
+  # Allow conditional/lazy imports not at top level
+  "PLC0415",
+  # Unnecessary dict/list constructor calls: style preference
+  "C408", "PLW2901",
+]
+unfixable = [
+  # Don't touch unused imports
+  "F401",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["gamest", "gamest_plugins"]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.per-file-ignores]
+# Tests can use magic values, assertions, and relative imports
+"**/tests/**/*" = ["ARG002", "F401", "RUF059", "S101", "TID252"]
+"**/src/**/*" = ["A002", "ARG002", "RUF023", "S101", "TID252"]
+
+[tool.pytest.ini_options]
+markers = [
+    "unit: pure logic tests with no filesystem or external dependencies",
+    "integration: tests that read/write files",
+]
+
+[tool.coverage.run]
+source_pkgs = ["gamest", "gamest_plugins"]
+branch = true
+parallel = true
+omit = [
+  "src/gamest/__about__.py",
+]
+
+[tool.coverage.paths]
+gamest = ["src/gamest", "*/gamest/src/gamest"]
+gamest_plugins = ["src/gamest_plugins", "*/gamest/src/gamest_plugins"]
+
+[tool.coverage.report]
+exclude_lines = [
+  "no cov",
+  "if __name__ == .__main__.:",
+  "if TYPE_CHECKING:",
+]
