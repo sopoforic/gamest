@@ -5,6 +5,9 @@
 services:
   app:
     container_name: gamest-dev
+    build:
+      context: .
+      target: dev
     image: gamest:dev
     command: sh -c 'sleep infinity'
     env_file:
