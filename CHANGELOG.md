@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+* Python 3.11 or later is now declared as required (4.1.12 already needed it, but didn't say so).
+
+### Fixed
+
+* Gamest no longer depends on `pkg_resources`, which newer versions of setuptools have removed, so it starts on current Python installations.
+
 ## [4.1.12] - 2026-05-21
 
 ### Changed

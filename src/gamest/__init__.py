@@ -4,7 +4,6 @@ from logging.handlers import TimedRotatingFileHandler
 from shutil import copyfile
 
 import appdirs
-import pkg_resources
 
 DATA_DIR = appdirs.user_data_dir('gamest', False)
 LOG_DIR = appdirs.user_log_dir('gamest', False)

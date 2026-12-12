@@ -1,0 +1,27 @@
+# Stage shape: base -> build -> dev-deps -> dev / final.
+#   dev-deps: toolchain only (no app code), so editing code never invalidates
+#             it or anything built on it.
+#   dev:      dev-deps + app code, self-contained.
+#   final:    production image.
+
+FROM python:3.14-slim AS base
+# The slim images leave out the Tcl/Tk libraries that tkinter links against.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tk \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS build
+RUN python3 -m venv /pyenv
+ENV PATH="/pyenv/bin:$PATH"
+RUN --mount=type=cache,target=/root/.cache python3 -m pip install -U pip wheel hatch uv
+
+FROM build AS dev-deps
+
+FROM dev-deps AS dev
+COPY . /workspace
+WORKDIR /workspace
+RUN hatch env create
+
+FROM build AS final
+COPY . /src
+RUN --mount=type=cache,target=/root/.cache python3 -m pip install /src

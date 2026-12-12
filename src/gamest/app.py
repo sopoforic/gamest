@@ -10,6 +10,7 @@ import sys
 import traceback
 import webbrowser
 from collections import OrderedDict
+from importlib import resources
 from typing import Tuple, Union, Dict
 
 import requests
@@ -19,9 +20,8 @@ from tkinter import (Tk, Frame, Toplevel, Label, Entry, Button, Checkbutton,
 from sqlalchemy import select, delete, func
 from sqlalchemy.sql import or_
 
-import pkg_resources
-
 import gamest_plugins
+from .__about__ import __version__
 from .db import App, UserApp, PlaySession, Session, DBConfig, REMOTE_BASE_URL
 from .util import format_time
 from . import plugins, DATA_DIR, db
@@ -1072,10 +1072,7 @@ def main():
                 sys.argv[0],
                 ' '.join(sys.argv[1:]), None, 1))
 
-    try:
-        logger.info("Starting gamest %s", pkg_resources.get_distribution('gamest').version)
-    except pkg_resources.DistributionNotFound:
-        logger.info("Starting gamest (version not available)")
+    logger.info("Starting gamest %s", __version__)
 
     if db.IS_REMOTE:
         logger.info("Starting in remote mode.")
@@ -1097,7 +1094,7 @@ def main():
     logger.debug("Plugins found: %s", list(installed_plugins.keys()))
 
     appli = Application(master=root, installed_plugins=installed_plugins)
-    icon = PhotoImage("icon", file=pkg_resources.resource_filename('gamest', 'icon.png'))
+    icon = PhotoImage("icon", data=resources.files('gamest').joinpath('icon.png').read_bytes())
     appli.tk.call('wm', 'iconphoto', root._w, icon)
     root.after(1000, appli.run)
 
