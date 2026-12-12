@@ -34,9 +34,9 @@ logger = logging.getLogger(__name__)
 
 def excepthook(etype=None, value=None, tracebackobj=None):
     logger.critical(''.join(traceback.format_exception(
-        etype=etype,
-        value=value,
-        tb=tracebackobj,
+        etype,
+        value,
+        tracebackobj,
     )).strip())
 
 

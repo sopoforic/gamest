@@ -9,6 +9,7 @@
 ### Fixed
 
 * Gamest no longer depends on `pkg_resources`, which newer versions of setuptools have removed, so it starts on current Python installations.
+* Uncaught exceptions are written to the log again. On Python 3.10 and later, the handler itself failed, so nothing was logged.
 
 ## [4.1.12] - 2026-05-21
 
