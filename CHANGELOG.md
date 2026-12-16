@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-16
+
 ### Added
 
 * Running Steam games are detected automatically, using their titles from Steam. By default, gamest asks whether to add a new game, add it to an existing game, or always ignore it. Games can instead be added without asking by enabling 'Add games automatically' in the Steam settings.
@@ -257,7 +259,8 @@
 * The gamest_plugins namespace package should work properly, now.
 * Restarting as administrator should work correctly, now.
 
-[Unreleased]: https://github.com/sopoforic/gamest/compare/v4.1.12...HEAD
+[Unreleased]: https://github.com/sopoforic/gamest/compare/v4.2.0...HEAD
+[4.2.0]: https://github.com/sopoforic/gamest/compare/v4.1.12...v4.2.0
 [4.1.12]: https://github.com/sopoforic/gamest/compare/v4.1.11...v4.1.12
 [4.1.11]: https://github.com/sopoforic/gamest/compare/v4.1.10...v4.1.11
 [4.1.10]: https://github.com/sopoforic/gamest/compare/v4.1.9...v4.1.10

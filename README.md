@@ -17,8 +17,8 @@ placed wherever is convenient.
 ## Configuration
 
 Out of the box, gamest will track runtime of desired apps. To add an app to be
-tracked, start the app, then click 'Pick Game`, choose the app from the list,
-and click 'Pick Game' to select it. In most cases, no advanced settings will be
+tracked, start the app, then click 'Add Game', choose the app from the list,
+and click 'Add Game' to select it. In most cases, no advanced settings will be
 required, so click 'Add Game' to finish adding the app to the database. In the
 future, the app will be automatically detected whenever it is running.
 
