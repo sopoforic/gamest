@@ -17,10 +17,14 @@ placed wherever is convenient.
 ## Configuration
 
 Out of the box, gamest will track runtime of desired apps. To add an app to be
-tracked, start the app, then click 'Pick Game`, choose the app from the list,
-and click 'Pick Game' to select it. In most cases, no advanced settings will be
+tracked, start the app, then click 'Add Game', choose the app from the list,
+and click 'Add Game' to select it. In most cases, no advanced settings will be
 required, so click 'Add Game' to finish adding the app to the database. In the
 future, the app will be automatically detected whenever it is running.
+
+Installed Steam games are detected when they are run. Gamest will offer to add
+each new game, add it to an existing game, or always ignore it. To add new games
+without being asked, enable 'Add games automatically' in the Steam settings.
 
 Gamest may be configured by clicking the 'Settings' button on the program
 window. Any installed plugins may be configured in the same way.

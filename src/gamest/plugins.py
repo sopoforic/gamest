@@ -1,6 +1,7 @@
 import logging
 from collections import OrderedDict
-from typing import List
+from dataclasses import dataclass, field
+from typing import Any, List, Optional
 
 from .db import DBConfig
 from .errors import UnsupportedAppError
@@ -162,7 +163,22 @@ class GameReporterPlugin(GamestSessionPlugin):
         if self.job:
             self.application.after_cancel(self.job)
 
+@dataclass
+class DiscoveredGame:
+    """A running game, not yet in the DB, which a plugin proposes to add."""
+    plugin: 'IdentifierPlugin'
+    title: str
+    process: Any
+    started: float  # POSIX timestamp
+    identifier_data: str
+    path: Optional[str] = None
+    # IDs of existing Apps which this appears to be.
+    app_ids: List[int] = field(default_factory=list)
+
 class IdentifierPlugin(GamestPersistentPlugin):
+    # If true, discovered games are added without confirmation.
+    auto_add = False
+
     def candidates(self):
         return []
 
@@ -171,3 +187,14 @@ class IdentifierPlugin(GamestPersistentPlugin):
 
     def clear_cache(self):
         pass
+
+    def discover_game(self):
+        """Return a DiscoveredGame, or None.
+
+        Each launch of a game should be returned only once.
+        """
+        return None
+
+    def ignore_game(self, game):
+        """Never discover this game again."""
+        raise NotImplementedError

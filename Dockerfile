@@ -16,6 +16,10 @@ ENV PATH="/pyenv/bin:$PATH"
 RUN --mount=type=cache,target=/root/.cache python3 -m pip install -U pip wheel hatch uv
 
 FROM build AS dev-deps
+# For running the GUI headless: xvfb-run needs xauth, which is only recommended.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends xauth xvfb \
+    && rm -rf /var/lib/apt/lists/*
 
 FROM dev-deps AS dev
 COPY . /workspace
