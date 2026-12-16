@@ -487,12 +487,100 @@ class PickGame(Frame):
             game = self.pick_games_list[index]
             AddBox(
                 self.parent,
+                game=getattr(game, 'suggested_name', ''),
                 identifier_plugin=game.identifier_plugin,
                 identifier_data=game.identifier_data,
                 title=game.note)
         else:
             AddBox(self.parent)
         self.on_closing()
+
+
+class NewGameBox(Frame):
+    """Non-modal prompt to add or ignore a discovered game."""
+
+    def __init__(self, parent, game):
+        Frame.__init__(self, parent)
+        self.parent = parent
+        self.game = game
+        self.config = DBConfig(self.__class__.__name__)
+
+        self.title_entry = StringVar()
+        self.title_entry.set(game.title)
+
+        self.createWidgets()
+
+    def createWidgets(self):
+        win = Toplevel(self)
+        self.win = win
+        geometry = self.config.get('geometry', fallback=None)
+        if geometry:
+            win.geometry(geometry)
+        win.protocol("WM_DELETE_WINDOW", self.on_closing)
+        win.grid_columnconfigure(1, weight=1)
+        win.title("New Game Detected")
+
+        Label(win, text="New game: ").grid(row=0, column=0)
+        title_entry = Entry(win, textvariable=self.title_entry, width=40)
+        title_entry.grid(row=0, column=1, sticky=E+W)
+        add_button = Button(win, text="Add", command=self.add_new)
+        add_button.grid(row=0, column=2, sticky=E+W)
+
+        games = Session.scalars(select(App).order_by(App.name)).all()
+        self.app_ids = [g.id for g in games]
+        Label(win, text="Existing game: ").grid(row=1, column=0)
+        self.gamecombo = SearchableCombobox(
+            win,
+            values=["{} ({})".format(g.name, g.disambiguation) if g.disambiguation else g.name
+                    for g in games])
+        self.gamecombo.grid(row=1, column=1, sticky=E+W)
+        existing_button = Button(win, text="Add to Existing", command=self.add_existing)
+        existing_button.grid(row=1, column=2, sticky=E+W)
+
+        Button(win, text="Always Ignore", command=self.ignore).grid(row=2, column=0)
+        Button(win, text="Not Now", command=self.on_closing).grid(row=2, column=2, sticky=E+W)
+
+        if self.game.app_ids:
+            self.gamecombo.current(self.app_ids.index(self.game.app_ids[0]))
+            default, action = existing_button, self.add_existing
+        else:
+            default, action = add_button, self.add_new
+        default.config(default='active')
+        default.focus_set()
+        default.bind('<Return>', lambda e: action())
+        title_entry.bind('<Return>', lambda e: self.add_new())
+
+    def on_closing(self):
+        self.config.set('geometry', '+' + self.win.winfo_geometry().split('+', maxsplit=1)[1])
+        self.destroy()
+
+    def add_new(self):
+        name = self.title_entry.get().strip()
+        if name:
+            self.finish(lambda: self.parent.confirm_game(self.game, name=name))
+
+    def add_existing(self):
+        index = self.gamecombo.current()
+        if index != -1:
+            self.finish(lambda: self.parent.confirm_game(self.game, app_id=self.app_ids[index]))
+
+    def ignore(self):
+        def do_ignore():
+            self.game.plugin.ignore_game(self.game)
+            push_remote_settings()
+            Session.commit()
+        self.finish(do_ignore)
+
+    def finish(self, action):
+        """Perform action and close, or show an error and stay open."""
+        try:
+            action()
+        except Exception as exc:
+            logger.exception("Failed to handle new game.")
+            Session.rollback()
+            messagebox.showerror("Failed to save", str(exc), parent=self.win)
+        else:
+            self.on_closing()
 
 
 class SessionNote(Frame):
@@ -550,6 +638,17 @@ def update_session_note(play_session, note):
                   'note': note})
         r.raise_for_status()
     play_session.note = note
+
+
+def push_remote_settings():
+    """Send all settings to the remote server, if there is one."""
+    if db.IS_REMOTE:
+        settings = Session.scalars(select(db.Settings)).all()
+        r = requests.post(
+            REMOTE_BASE_URL + '/update-settings',
+            json=[{'owner': s.owner, 'key': s.key, 'value': s.value}
+                  for s in settings])
+        r.raise_for_status()
 
 
 class SettingsTab(Frame):
@@ -683,13 +782,7 @@ class SettingsBox(Frame):
             if valid:
                 for tab in self.notebook.tabs():
                     self.nametowidget(tab).save_settings()
-                if db.IS_REMOTE:
-                    settings = Session.scalars(select(db.Settings)).all()
-                    r = requests.post(
-                        REMOTE_BASE_URL + '/update-settings',
-                        json=[{'owner': s.owner, 'key': s.key, 'value': s.value}
-                              for s in settings])
-                    r.raise_for_status()
+                push_remote_settings()
                 Session.commit()
                 self.parent.event_generate("<<SettingsUpdated>>")
                 self.on_closing()
@@ -711,6 +804,9 @@ class Application(Frame):
         self.RUNNING = None
         self.play_session = None
         self.started = None
+        self.confirmed = None
+        self.last_session_end = None
+        self.new_game_boxes = {}
         self.config = DBConfig(owner='Application')
 
         self.installed_plugins = installed_plugins
@@ -824,24 +920,92 @@ class Application(Frame):
 
         self.grid(stick=E+W)
 
+    def discover_game(self):
+        """Look for games not in the DB, and add them or prompt to add them.
+
+        Returns a (process, UserApp) tuple if a game was added automatically.
+        """
+        for p in self.persistent_plugins:
+            if not isinstance(p, plugins.IdentifierPlugin):
+                continue
+            game = p.discover_game()
+            if game is None:
+                continue
+            if p.auto_add and len(game.app_ids) <= 1:
+                try:
+                    app_id = game.app_ids[0] if game.app_ids else None
+                    return (game.process, self.add_discovered(game, app_id=app_id, name=game.title))
+                except Exception:
+                    logger.exception("Failed to add game automatically.")
+                    Session.rollback()
+            self.prompt_new_game(game)
+        return None
+
+    def prompt_new_game(self, game):
+        key = (game.plugin.__class__.__name__, game.identifier_data)
+        box = self.new_game_boxes.get(key)
+        if box is not None and box.winfo_exists():
+            # Relaunched while the prompt was open.
+            box.game = game
+        else:
+            self.new_game_boxes[key] = NewGameBox(self, game)
+
+    def add_discovered(self, game, app_id=None, name=None):
+        """Create a UserApp for game, under an existing App if app_id is given."""
+        plugin_name = game.plugin.__class__.__name__
+        user_app = Session.scalars(
+            select(UserApp).where(
+                UserApp.identifier_plugin == plugin_name,
+                UserApp.identifier_data == game.identifier_data)).first()
+        if user_app is None:
+            app = create_app(name) if app_id is None else Session.get(App, app_id)
+            user_app = create_user_app(
+                app,
+                path=game.path,
+                identifier_plugin=plugin_name,
+                identifier_data=game.identifier_data)
+            Session.commit()
+            logger.info("Added new userapp: %r", user_app)
+        game.plugin.clear_cache()
+        return user_app
+
+    def confirm_game(self, game, app_id=None, name=None):
+        """Add a game the user has confirmed, and track it if it's still running."""
+        user_app = self.add_discovered(game, app_id=app_id, name=name)
+        if self.RUNNING is None and game.process.is_running():
+            started = datetime.datetime.fromtimestamp(game.started, tz=datetime.UTC)
+            if self.last_session_end:
+                # Don't count time already attributed to another game.
+                started = max(started, self.last_session_end)
+            self.confirmed = (game.process, user_app, started)
+
     def run(self):
         """Check for a new game every five seconds.
 
         This method runs when no game is currently being tracked.
         """
         try:
+            started = None
+            if self.RUNNING is None and self.confirmed is not None:
+                process, user_app, confirmed_start = self.confirmed
+                if process.is_running():
+                    self.RUNNING = (process, user_app)
+                    started = confirmed_start
+            self.confirmed = None
             if self.RUNNING is None:
                 for p in appli.persistent_plugins:
                     if isinstance(p, plugins.IdentifierPlugin):
                         self.RUNNING = p.identify_game()
                         if self.RUNNING is not None:
                             break
+            if self.RUNNING is None:
+                self.RUNNING = self.discover_game()
             if self.RUNNING is not None:
                 logger.debug("self.RUNNING is not None")
                 self.manual_session_button.config(state=DISABLED)
                 self.rtlabel.config(fg='green')
                 self.RUNNING = (self.RUNNING[0], Session.merge(self.RUNNING[1]))
-                self.play_session = begin_session(self.RUNNING[1].app_id, self.RUNNING[1].id)
+                self.play_session = begin_session(self.RUNNING[1].app_id, self.RUNNING[1].id, started)
                 self.started = self.play_session.started
                 for plugin in self.session_plugins:
                     try:
@@ -891,6 +1055,7 @@ class Application(Frame):
                     logger.exception("Failure in running branch")
             else:
                 self.RUNNING = None
+                self.last_session_end = datetime.datetime.now(tz=datetime.UTC)
                 try:
                     self.rtlabel.config(fg='black')
                     elapsed = int((datetime.datetime.now(tz=datetime.UTC) - self.started.replace(tzinfo=datetime.UTC)).total_seconds())
@@ -916,7 +1081,11 @@ class Application(Frame):
             Session.commit()
 
 
-def begin_session(app_id, user_app_id):
+def begin_session(app_id, user_app_id, started=None):
+    """Begin a session, backdated to started if given.
+
+    The remote server sets its own start time, so started is ignored there.
+    """
     if db.IS_REMOTE:
         r = requests.post(
             REMOTE_BASE_URL + '/start',
@@ -931,7 +1100,7 @@ def begin_session(app_id, user_app_id):
     else:
         play_session = PlaySession(
             user_app_id=user_app_id,
-            started=datetime.datetime.now(tz=datetime.UTC))
+            started=started or datetime.datetime.now(tz=datetime.UTC))
     Session.add(play_session)
     Session.flush()
     return play_session

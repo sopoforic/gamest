@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+* Running Steam games are detected automatically, using their titles from Steam. By default, gamest asks whether to add a new game, add it to an existing game, or always ignore it. Games can instead be added without asking by enabling 'Add games automatically' in the Steam settings.
+
 ### Changed
 
 * Python 3.11 or later is now declared as required (4.1.12 already needed it, but didn't say so).
