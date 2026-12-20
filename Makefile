@@ -1,4 +1,4 @@
-.PHONY: dist pypi test cov lint fmt typecheck check reinstall container dev-deps dev clean-build up down bash
+.PHONY: dist pypi test cov lint fmt typecheck check reinstall container web dev-deps dev clean-build up down bash
 
 ## Testing
 test:                ## Run all tests
@@ -34,6 +34,9 @@ pypi: dist           ## Upload dist/ to PyPI
 ## Docker
 container:           ## Build the production image (gamest:latest)
 	@(DOCKER_BUILDKIT=1 docker build -t gamest:latest --target final -f Dockerfile .)
+
+web:                 ## Build the experimental web server image (gamest-web:latest)
+	@(DOCKER_BUILDKIT=1 docker build -t gamest-web:latest --target web -f Dockerfile .)
 
 dev-deps:            ## Build the dev toolchain image (gamest:dev-deps)
 	@(DOCKER_BUILDKIT=1 docker build -t gamest:dev-deps --target dev-deps -f Dockerfile .)
