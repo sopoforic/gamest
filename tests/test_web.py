@@ -113,7 +113,7 @@ def test_index_shows_running_session(client, game):
     r = client.get('/')
     assert r.status_code == 200
     page = r.get_data(as_text=True)
-    assert '"play_session_id": {}'.format(psid) in page
+    assert f'"play_session_id": {psid}' in page
     assert '"/start"' in page
 
 
@@ -132,9 +132,11 @@ def test_client_sends_started_in_remote_mode(game):
     ua = db.UserApp(app_id=game, initial_runtime=0)
     db.Session.add(ua)
     db.Session.flush()
-    with patch.object(gamest_app.db, 'IS_REMOTE', True), \
-            patch.object(gamest_app, 'REMOTE_BASE_URL', 'http://server'), \
-            patch.object(gamest_app.requests, 'post', return_value=response) as post:
+    with (
+        patch.object(gamest_app.db, 'IS_REMOTE', True),
+        patch.object(gamest_app, 'REMOTE_BASE_URL', 'http://server'),
+        patch.object(gamest_app.requests, 'post', return_value=response) as post,
+    ):
         session = gamest_app.begin_session(game, ua.id, started)
     assert post.call_args.kwargs['json'] == {'app_id': game, 'user_app_id': ua.id, 'started': 1000.0}
     assert session.started == started
@@ -148,8 +150,18 @@ def test_load_remote_db_reads_started_as_utc(monkeypatch):
         response = MagicMock()
         response.json.return_value = {
             'apps': [{'id': 1, 'name': 'Game', 'disambiguation': None}],
-            'user_apps': [{'id': 1, 'app_id': 1, 'note': None, 'path': None, 'identifier_plugin': None,
-                           'identifier_data': None, 'initial_runtime': 0, 'window_text': None}],
+            'user_apps': [
+                {
+                    'id': 1,
+                    'app_id': 1,
+                    'note': None,
+                    'path': None,
+                    'identifier_plugin': None,
+                    'identifier_data': None,
+                    'initial_runtime': 0,
+                    'window_text': None,
+                }
+            ],
             'play_sessions': [{'id': 1, 'user_app_id': 1, 'started': 1000.0, 'duration': 60, 'note': None}],
             'settings': [],
         }

@@ -3,6 +3,7 @@
 This server has no authentication: anyone who can reach it can read and change
 the whole database. Run it only on a trusted network.
 """
+
 import datetime
 import logging
 from contextlib import contextmanager
@@ -46,60 +47,75 @@ def session_scope(writable=False):
 
 
 def running_session(app):
-    return db.Session.query(db.PlaySession.id).filter(
-        db.PlaySession.user_app.has(and_(
-            db.UserApp.identifier_plugin == 'gamest_web',
-            db.UserApp.app == app)),
-        db.PlaySession.duration == 0,
-        db.PlaySession.started > now() - MAX_SESSION_AGE).\
-        order_by(db.PlaySession.started.desc()).\
-        limit(1).\
-        scalar()
+    return (
+        db.Session.query(db.PlaySession.id)
+        .filter(
+            db.PlaySession.user_app.has(and_(db.UserApp.identifier_plugin == 'gamest_web', db.UserApp.app == app)),
+            db.PlaySession.duration == 0,
+            db.PlaySession.started > now() - MAX_SESSION_AGE,
+        )
+        .order_by(db.PlaySession.started.desc())
+        .limit(1)
+        .scalar()
+    )
 
 
 @app.route('/fetch-remote-db')
 def fetch_remote_db():
     with session_scope(writable=False) as session:
         d = {}
-        d['apps'] = [{
-            'id': a.id,
-            'name': a.name,
-            'disambiguation': a.disambiguation,
-        } for a in session.query(db.App).order_by(db.App.id.asc())]
+        d['apps'] = [
+            {
+                'id': a.id,
+                'name': a.name,
+                'disambiguation': a.disambiguation,
+            }
+            for a in session.query(db.App).order_by(db.App.id.asc())
+        ]
 
-        d['user_apps'] = [{
-            'id': ua.id,
-            'app_id': ua.app_id,
-            'note': ua.note,
-            'path': ua.path,
-            'identifier_plugin': ua.identifier_plugin,
-            'identifier_data': ua.identifier_data,
-            'initial_runtime': ua.initial_runtime,
-            'window_text': ua.window_text,
-        } for ua in session.query(db.UserApp).order_by(db.UserApp.id.asc())]
+        d['user_apps'] = [
+            {
+                'id': ua.id,
+                'app_id': ua.app_id,
+                'note': ua.note,
+                'path': ua.path,
+                'identifier_plugin': ua.identifier_plugin,
+                'identifier_data': ua.identifier_data,
+                'initial_runtime': ua.initial_runtime,
+                'window_text': ua.window_text,
+            }
+            for ua in session.query(db.UserApp).order_by(db.UserApp.id.asc())
+        ]
 
-        d['play_sessions'] = [{
-            'id': s.id,
-            'user_app_id': s.user_app_id,
-            'started': s.started.replace(tzinfo=datetime.UTC).timestamp(),
-            'duration': s.duration,
-            'note': s.note,
-        } for s in session.query(db.PlaySession).order_by(db.PlaySession.id.asc())]
+        d['play_sessions'] = [
+            {
+                'id': s.id,
+                'user_app_id': s.user_app_id,
+                'started': s.started.replace(tzinfo=datetime.UTC).timestamp(),
+                'duration': s.duration,
+                'note': s.note,
+            }
+            for s in session.query(db.PlaySession).order_by(db.PlaySession.id.asc())
+        ]
 
-        d['settings'] = [{
-            'id': s.id,
-            'owner': s.owner,
-            'key': s.key,
-            'value': s.value,
-        } for s in session.query(db.Settings)]
+        d['settings'] = [
+            {
+                'id': s.id,
+                'owner': s.owner,
+                'key': s.key,
+                'value': s.value,
+            }
+            for s in session.query(db.Settings)
+        ]
 
         return jsonify(d)
 
 
 def last_played(app):
-    return max([int(ps.started.replace(tzinfo=datetime.UTC).timestamp())
-                for ua in app.user_apps
-                for ps in ua.play_sessions] or [0])
+    return max(
+        [int(ps.started.replace(tzinfo=datetime.UTC).timestamp()) for ua in app.user_apps for ps in ua.play_sessions]
+        or [0]
+    )
 
 
 @app.route('/')
@@ -108,28 +124,41 @@ def index():
         return render_template(
             'index.html',
             apps=sorted(
-                [{
-                    'name': app.name,
-                    'id': app.id,
-                    'last_played': last_played(app),
-                } for app in session.query(db.App)],
+                [
+                    {
+                        'name': app.name,
+                        'id': app.id,
+                        'last_played': last_played(app),
+                    }
+                    for app in session.query(db.App)
+                ],
                 key=(lambda a: a['last_played']),
-                reverse=True),
+                reverse=True,
+            ),
             running=sorted(
-                [{
-                    'name': app.name,
-                    'id': app.id,
-                    'last_played': last_played(app),
-                    'play_session_id': running_session(app),
-                    'runtime': app.runtime,
-                } for app in session.query(db.App).filter(
-                    db.App.user_apps.any(and_(
-                        db.UserApp.identifier_plugin == 'gamest_web',
-                        db.UserApp.play_sessions.any(and_(
-                            db.PlaySession.duration == 0,
-                            db.PlaySession.started > now() - MAX_SESSION_AGE)))))],
+                [
+                    {
+                        'name': app.name,
+                        'id': app.id,
+                        'last_played': last_played(app),
+                        'play_session_id': running_session(app),
+                        'runtime': app.runtime,
+                    }
+                    for app in session.query(db.App).filter(
+                        db.App.user_apps.any(
+                            and_(
+                                db.UserApp.identifier_plugin == 'gamest_web',
+                                db.UserApp.play_sessions.any(
+                                    and_(db.PlaySession.duration == 0, db.PlaySession.started > now() - MAX_SESSION_AGE)
+                                ),
+                            )
+                        )
+                    )
+                ],
                 key=(lambda a: a['last_played']),
-                reverse=True))
+                reverse=True,
+            ),
+        )
 
 
 @app.route('/create-app', methods=['POST'])
@@ -195,24 +224,25 @@ def start_app():
             if ua.app_id != app.id:
                 abort(400)
         else:
-            ua = session.query(db.UserApp).filter(
-                db.UserApp.app == app,
-                db.UserApp.identifier_plugin == 'gamest_web').first()
+            ua = (
+                session.query(db.UserApp)
+                .filter(db.UserApp.app == app, db.UserApp.identifier_plugin == 'gamest_web')
+                .first()
+            )
             if not ua:
-                ua = db.UserApp(
-                    app=app,
-                    identifier_plugin='gamest_web',
-                    initial_runtime=0)
+                ua = db.UserApp(app=app, identifier_plugin='gamest_web', initial_runtime=0)
 
         play_session = db.PlaySession(user_app=ua, started=started)
         logger.info("Creating play session for app %r", app)
         session.add(play_session)
         session.flush()
-        return jsonify({
-            'play_session_id': play_session.id,
-            'started': int(started.timestamp()),
-            'runtime': app.runtime,
-        })
+        return jsonify(
+            {
+                'play_session_id': play_session.id,
+                'started': int(started.timestamp()),
+                'runtime': app.runtime,
+            }
+        )
 
 
 @app.route('/stop', methods=['POST'])
@@ -241,9 +271,11 @@ def stop_app():
 
         logger.info("Stopping play session: %r", play_session)
 
-        return jsonify({
-            'duration': play_session.duration,
-        })
+        return jsonify(
+            {
+                'duration': play_session.duration,
+            }
+        )
 
 
 @app.route('/update-session-note', methods=['POST'])
@@ -282,10 +314,7 @@ def update_settings():
             pair = (s['owner'], s['key'])
             if pair not in seen:
                 seen.add(pair)
-                session.execute(
-                    delete(db.Settings).where(
-                        db.Settings.owner == s['owner'],
-                        db.Settings.key == s['key']))
+                session.execute(delete(db.Settings).where(db.Settings.owner == s['owner'], db.Settings.key == s['key']))
             session.add(db.Settings(owner=s['owner'], key=s['key'], value=s['value']))
 
         return jsonify({'count': len(data)})
@@ -315,7 +344,8 @@ def create_user_app():
             identifier_plugin=data.get('identifier_plugin'),
             identifier_data=data.get('identifier_data'),
             initial_runtime=data.get('initial_runtime'),
-            window_text=data.get('window_text'))
+            window_text=data.get('window_text'),
+        )
 
         session.add(uapp)
         session.flush()
