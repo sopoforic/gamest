@@ -216,6 +216,26 @@ def start_app():
 
         started = parse_started(data.get('started'))
 
+        # The same game can't be played twice at once: end any session of this
+        # app still running, from any client, when the new one starts.
+        open_sessions = (
+            session.query(db.PlaySession)
+            .filter(
+                db.PlaySession.user_app.has(db.UserApp.app == app),
+                db.PlaySession.duration == 0,
+                db.PlaySession.started > now() - MAX_SESSION_AGE,
+            )
+            .all()
+        )
+        start_ts = int(started.timestamp())
+        for ps in open_sessions:
+            duration = start_ts - int(ps.started.replace(tzinfo=datetime.UTC).timestamp())
+            if duration <= 0:
+                logger.error("Play session %r starts at or after the new start", ps)
+                abort(409)
+            logger.info("Ending play session %r at the start of a new one", ps)
+            ps.duration = duration
+
         user_app_id = data.get('user_app_id')
         if user_app_id:
             ua = session.get(db.UserApp, user_app_id)

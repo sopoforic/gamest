@@ -74,6 +74,45 @@ def test_start_rejects_user_app_of_other_app(client, game):
     assert r.status_code == 400
 
 
+def test_start_ends_open_sessions_of_app(client, game):
+    started = int((now() - datetime.timedelta(minutes=10)).timestamp())
+    ua = db.UserApp(app_id=game, identifier_plugin='other', initial_runtime=0)
+    db.Session.add(ua)
+    db.Session.commit()
+    ua_id = ua.id
+    old_web = client.post('/start', json={'app_id': game, 'started': started}).json['play_session_id']
+    old_other = client.post('/start', json={'app_id': game, 'user_app_id': ua_id, 'started': started + 60}).json[
+        'play_session_id'
+    ]
+    r = client.post('/start', json={'app_id': game, 'started': started + 300})
+    assert r.status_code == 200
+    durations = {psid: db.Session.get(db.PlaySession, psid).duration for psid in (old_web, old_other)}
+    assert durations == {old_web: 60, old_other: 240}
+
+
+def test_start_leaves_abandoned_sessions(client, game):
+    a = db.Session.get(db.App, game)
+    ps = db.PlaySession(
+        user_app=db.UserApp(app=a, identifier_plugin='gamest_web', initial_runtime=0),
+        started=now() - datetime.timedelta(days=2),
+    )
+    db.Session.add(ps)
+    db.Session.commit()
+    psid = ps.id
+    assert client.post('/start', json={'app_id': game}).status_code == 200
+    assert db.Session.get(db.PlaySession, psid).duration == 0
+
+
+def test_start_rejects_start_not_after_open_session(client, game):
+    started = int((now() - datetime.timedelta(minutes=10)).timestamp())
+    psid = client.post('/start', json={'app_id': game, 'started': started}).json['play_session_id']
+    r = client.post('/start', json={'app_id': game, 'started': started})
+    assert r.status_code == 409
+    ps = db.Session.get(db.PlaySession, psid)
+    db.Session.refresh(ps)
+    assert ps.duration == 0
+
+
 def test_stop_immediately_is_not_running(client, game):
     psid = client.post('/start', json={'app_id': game}).json['play_session_id']
     r = client.post('/stop', json={'play_session_id': psid})
