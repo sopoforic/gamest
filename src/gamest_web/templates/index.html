@@ -19,7 +19,7 @@
           <div v-for="app in running" class="card w-75">
             <div class="card-body">
               <h5 class="card-title">{{app.name}}</h5>
-              <button class="btn btn-primary btn-lg" type="button" @click="stopGame(app.play_session_id);running = running.filter(a => a !== app);">Stop Session</button>
+              <button class="btn btn-primary btn-lg" type="button" @click="stopGame(app.play_session_id, () => { running = running.filter(a => a !== app); })">Stop Session</button>
               <p class="card-text">Existing runtime: {{formatInterval(app.runtime * 1000)}}</p>
             </div>
           </div>
@@ -82,7 +82,7 @@
                        parent.timer = setInterval(parent.clockRunning, 1000);
                      }});
           },
-          stopGame(play_session_id) {
+          stopGame(play_session_id, onStopped) {
             const parent = this;
             $.ajax({{ url_for('stop_app')|tojson }},
                    {
@@ -93,6 +93,7 @@
                      success: function(response) {
                        parent.current = null;
                        clearInterval(parent.timer);
+                       if (onStopped) onStopped();
                      }
                    });
           },

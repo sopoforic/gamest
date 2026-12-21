@@ -192,6 +192,8 @@ def start_app():
             ua = session.get(db.UserApp, user_app_id)
             if not ua:
                 abort(404)
+            if ua.app_id != app.id:
+                abort(400)
         else:
             ua = session.query(db.UserApp).filter(
                 db.UserApp.app == app,
@@ -225,12 +227,17 @@ def stop_app():
         if not play_session:
             logger.error("play session %r not found", data.get('play_session_id'))
             abort(404)
+        if play_session.duration:
+            # Already stopped: a retry or a stale tab. Keep the recorded duration.
+            return jsonify({'duration': play_session.duration})
         started = play_session.started.replace(tzinfo=datetime.UTC)
         if started < now() - MAX_SESSION_AGE:
             logger.error("Play session duration was too long for %r", play_session)
             abort(400)
 
-        play_session.duration = int(now().timestamp()) - int(started.timestamp())
+        # A duration of 0 means the session is still running, so a stopped
+        # session counts at least one second.
+        play_session.duration = max(1, int(now().timestamp()) - int(started.timestamp()))
 
         logger.info("Stopping play session: %r", play_session)
 
@@ -249,7 +256,7 @@ def update_session_note():
 
         psid = data.get('play_session_id')
         note = (data.get('note') or '').strip()
-        if not (psid and note):
+        if not psid:
             abort(400)
 
         play_session = session.get(db.PlaySession, psid)

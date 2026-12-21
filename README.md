@@ -51,8 +51,8 @@ To point gamest at the server, set these environment variables before
 starting it:
 
 ```
-GAMEST_REMOTE=true
-GAMEST_REMOTE_BASE_URL=http://server:8000
+export GAMEST_REMOTE=true
+export GAMEST_REMOTE_BASE_URL=http://server:8000
 ```
 
 ## License

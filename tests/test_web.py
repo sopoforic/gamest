@@ -1,4 +1,5 @@
 import datetime
+import time
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -62,6 +63,43 @@ def test_start_unknown_user_app(client, game):
     assert r.status_code == 404
 
 
+def test_start_rejects_user_app_of_other_app(client, game):
+    other = db.App(name='Other')
+    db.Session.add(other)
+    db.Session.flush()
+    ua = db.UserApp(app_id=other.id, initial_runtime=0)
+    db.Session.add(ua)
+    db.Session.commit()
+    r = client.post('/start', json={'app_id': game, 'user_app_id': ua.id})
+    assert r.status_code == 400
+
+
+def test_stop_immediately_is_not_running(client, game):
+    psid = client.post('/start', json={'app_id': game}).json['play_session_id']
+    r = client.post('/stop', json={'play_session_id': psid})
+    assert r.json['duration'] >= 1
+
+
+def test_stop_twice_keeps_duration(client, game):
+    started = int((now() - datetime.timedelta(minutes=10)).timestamp())
+    psid = client.post('/start', json={'app_id': game, 'started': started}).json['play_session_id']
+    first = client.post('/stop', json={'play_session_id': psid}).json['duration']
+    with patch.object(web, 'now', return_value=now() + datetime.timedelta(hours=1)):
+        r = client.post('/stop', json={'play_session_id': psid})
+    assert r.status_code == 200
+    assert r.json['duration'] == first
+
+
+def test_update_session_note_accepts_empty(client, game):
+    psid = client.post('/start', json={'app_id': game}).json['play_session_id']
+    client.post('/update-session-note', json={'play_session_id': psid, 'note': 'hi'})
+    r = client.post('/update-session-note', json={'play_session_id': psid, 'note': '\n'})
+    assert r.status_code == 200
+    ps = db.Session.get(db.PlaySession, psid)
+    db.Session.refresh(ps)
+    assert ps.note == ''
+
+
 def test_stop_counts_from_backdated_start(client, game):
     started = int((now() - datetime.timedelta(minutes=10)).timestamp())
     psid = client.post('/start', json={'app_id': game, 'started': started}).json['play_session_id']
@@ -102,8 +140,8 @@ def test_client_sends_started_in_remote_mode(game):
     assert session.started == started
 
 
+@pytest.mark.skipif(not hasattr(time, 'tzset'), reason='time.tzset is Unix-only')
 def test_load_remote_db_reads_started_as_utc(monkeypatch):
-    import time
     monkeypatch.setenv('TZ', 'America/New_York')
     time.tzset()
     try:
