@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Gamest</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.7.16/dist/vue.js"></script>
+    <script src="https://unpkg.com/vue-select@3.20.4"></script>
+    <link rel="stylesheet" href="https://unpkg.com/vue-select@3.20.4/dist/vue-select.css">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-1BmE4kWBq78iYhFldvKuhfTAU6auU8tT94WrHftjDbrCEXSU1oBoqyl2QvZ6jIW3" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-ka7Sk0Gln4gmtz2MlQnikT1wXgYsOg+OMhuP+IlRH9sENBO0LRn5q+8nbTov4+1p" crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <div class="container" id="app">
+      <h1>Gamest</h1>
+      {%- raw %}
+      <div class="row row-cols-1">
+        <div class="col">
+          <div v-for="app in running" class="card w-75">
+            <div class="card-body">
+              <h5 class="card-title">{{app.name}}</h5>
+              <button class="btn btn-primary btn-lg" type="button" @click="stopGame(app.play_session_id, () => { running = running.filter(a => a !== app); })">Stop Session</button>
+              <p class="card-text">Existing runtime: {{formatInterval(app.runtime * 1000)}}</p>
+            </div>
+          </div>
+        </div>
+        <div class="col">
+          <v-select v-if="current === null && running.length === 0" :options="apps" label="name" v-model="selected"></v-select>
+        </div>
+        <div class="row" v-if="selected !== null">
+          <div class="col">
+            <div class="card w-75" v-if="current === null">
+              <div class="card-body">
+                <h5>{{selected.name}}</h5>
+                <button class="btn btn-primary btn-lg" type="button" @click="startGame(selected.id)">Start Session</button>
+              </div>
+            </div>
+            <div v-else class="card w-75">
+              <div class="card-body">
+                <h5 class="card-title">{{selected.name}}</h5>
+                <button class="btn btn-primary btn-lg" type="button" @click="stopGame(current.play_session_id)">Stop Session</button>
+                <ul class="list-group list-group-flush">
+                  <li class="list-group-item">
+                    Existing runtime: {{formatInterval(current.runtime * 1000)}}
+                  </li>
+                  <li class="list-group-item">
+                    Current runtime: {{display_time}}
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      {%- endraw %}
+    </div>
+    <script>
+      Vue.component('v-select', VueSelect.VueSelect);
+      var app = new Vue({
+        el: '#app',
+        data: {
+          apps: {{apps|tojson}},
+          running: {{running|tojson}},
+          selected: null,
+          current: null,
+          started: null,
+          display_time: "00:00:00",
+          timer: null,
+        },
+        methods: {
+          startGame(app_id) {
+            const parent = this;
+            $.ajax({{ url_for('start_app')|tojson }},
+                   {
+                     type: 'POST',
+                     contentType: 'application/json',
+                     data: JSON.stringify({app_id}),
+                     async: false,
+                     success: function(response) {
+                       parent.current = response;
+                       parent.started = new Date();
+                       parent.timer = setInterval(parent.clockRunning, 1000);
+                     }});
+          },
+          stopGame(play_session_id, onStopped) {
+            const parent = this;
+            $.ajax({{ url_for('stop_app')|tojson }},
+                   {
+                     type: 'POST',
+                     contentType: 'application/json',
+                     data: JSON.stringify({play_session_id}),
+                     async: false,
+                     success: function(response) {
+                       parent.current = null;
+                       clearInterval(parent.timer);
+                       if (onStopped) onStopped();
+                     }
+                   });
+          },
+          clockRunning() {
+            var currentTime = new Date();
+            this.display_time = this.formatInterval(currentTime - this.started);
+          },
+          zeroPrefix(num, digit) {
+            var zero = '';
+            for(var i = 0; i < digit; i++) {
+              zero += '0';
+            }
+            return (zero + num).slice(-digit);
+          },
+          formatInterval(ms) {
+            var seconds = Math.floor(ms / 1000)
+            const days = Math.floor(seconds / (60 * 60 * 24));
+            seconds = seconds - (24 * 60 * 60 * days);
+            const hours = Math.floor(seconds / (60 * 60));
+            seconds = seconds - (60 * 60 * hours);
+            const minutes = Math.floor(seconds / 60);
+            seconds = seconds - (60 * minutes);
+            return (days > 0 ? days + ' days, ' : '') +
+                   String(hours).padStart(2, '0') + ':' +
+                   String(minutes).padStart(2, '0') + ':' +
+                   String(seconds).padStart(2, '0');
+          }
+        }
+      });
+      </script>
+  </body>
+</html>

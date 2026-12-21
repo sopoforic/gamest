@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-20
+
+### Added
+
+* An experimental web server for remote mode, installed with the `web` extra (`pip install 'gamest[web]'`). It has no authentication, so run it only on a trusted network.
+
+### Fixed
+
+* In remote mode, sessions for detected Steam games now begin when the game started, rather than when the game was confirmed.
+* In remote mode, past sessions loaded from the server no longer have their start times shifted by the local UTC offset.
+
 ## [4.2.0] - 2026-12-16
 
 ### Added
@@ -259,7 +270,8 @@
 * The gamest_plugins namespace package should work properly, now.
 * Restarting as administrator should work correctly, now.
 
-[Unreleased]: https://github.com/sopoforic/gamest/compare/v4.2.0...HEAD
+[Unreleased]: https://github.com/sopoforic/gamest/compare/v4.3.0...HEAD
+[4.3.0]: https://github.com/sopoforic/gamest/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/sopoforic/gamest/compare/v4.1.12...v4.2.0
 [4.1.12]: https://github.com/sopoforic/gamest/compare/v4.1.11...v4.1.12
 [4.1.11]: https://github.com/sopoforic/gamest/compare/v4.1.10...v4.1.11

@@ -1082,21 +1082,18 @@ class Application(Frame):
 
 
 def begin_session(app_id, user_app_id, started=None):
-    """Begin a session, backdated to started if given.
-
-    The remote server sets its own start time, so started is ignored there.
-    """
+    """Begin a session, backdated to started if given."""
     if db.IS_REMOTE:
-        r = requests.post(
-            REMOTE_BASE_URL + '/start',
-            json={'app_id': app_id,
-                  'user_app_id': user_app_id})
+        data = {'app_id': app_id, 'user_app_id': user_app_id}
+        if started is not None:
+            data['started'] = started.timestamp()
+        r = requests.post(REMOTE_BASE_URL + '/start', json=data)
         r.raise_for_status()
         d = r.json()
         play_session = PlaySession(
             id=d['play_session_id'],
             user_app_id=user_app_id,
-            started=datetime.datetime.fromtimestamp(d['started']).astimezone(datetime.UTC))
+            started=datetime.datetime.fromtimestamp(d['started'], tz=datetime.UTC))
     else:
         play_session = PlaySession(
             user_app_id=user_app_id,
@@ -1210,7 +1207,7 @@ def load_remote_db(base_url):
         session.add(db.PlaySession(
             id=s['id'],
             user_app_id=s['user_app_id'],
-            started=datetime.datetime.fromtimestamp(s['started']),
+            started=datetime.datetime.fromtimestamp(s['started'], tz=datetime.UTC),
             duration=s['duration'],
             note=s['note']))
     session.execute(delete(db.Settings))

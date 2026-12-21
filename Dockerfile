@@ -3,6 +3,7 @@
 #             it or anything built on it.
 #   dev:      dev-deps + app code, self-contained.
 #   final:    production image.
+#   web:      the experimental web server (gamest_web).
 
 FROM python:3.14-slim AS base
 # The slim images leave out the Tcl/Tk libraries that tkinter links against.
@@ -29,3 +30,11 @@ RUN hatch env create
 FROM build AS final
 COPY . /src
 RUN --mount=type=cache,target=/root/.cache python3 -m pip install /src
+
+# Experimental: no authentication, so serve it only on a trusted network.
+# The database is kept in /root/.local/share/gamest: mount a volume there.
+FROM build AS web
+COPY . /src
+RUN --mount=type=cache,target=/root/.cache python3 -m pip install "/src[web]"
+EXPOSE 8000
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "gamest_web.app:app"]

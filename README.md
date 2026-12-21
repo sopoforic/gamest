@@ -29,6 +29,32 @@ without being asked, enable 'Add games automatically' in the Steam settings.
 Gamest may be configured by clicking the 'Settings' button on the program
 window. Any installed plugins may be configured in the same way.
 
+## Web server (experimental)
+
+The `web` extra includes a small web server that keeps the database in one
+place for several machines, and has a page for starting and stopping sessions
+by hand. It is an experimental extra and not ready for production use.
+
+**Don't expose it to the internet.** It has no authentication: anyone who can
+reach it can read and change the whole database, including plugin settings.
+Run it only on a network you trust.
+
+```
+pip install 'gamest[web]'
+gunicorn -b 0.0.0.0:8000 gamest_web.app:app
+```
+
+Or build the image with `make web` and run it with a volume mounted at
+`/root/.local/share/gamest`, where the database is kept.
+
+To point gamest at the server, set these environment variables before
+starting it:
+
+```
+export GAMEST_REMOTE=true
+export GAMEST_REMOTE_BASE_URL=http://server:8000
+```
+
 ## License
 
 Copyright (C) 2018  Tracy Poff

@@ -34,6 +34,12 @@ dependencies = [
   "sqlalchemy>=2.0,<3.0",
 ]
 
+[project.optional-dependencies]
+web = [
+  "flask>=3.0",
+  "gunicorn",
+]
+
 [project.urls]
 Homepage = "https://github.com/sopoforic/gamest"
 Issues = "https://github.com/sopoforic/gamest/issues"
@@ -44,12 +50,13 @@ gamest = "gamest.app:main"
 # gamest_plugins is a namespace package shared with separately distributed
 # plugins: never add an __init__.py directly under src/gamest_plugins/.
 [tool.hatch.build.targets.wheel]
-packages = ["src/gamest", "src/gamest_plugins"]
+packages = ["src/gamest", "src/gamest_plugins", "src/gamest_web"]
 
 [tool.hatch.version]
 path = "src/gamest/__about__.py"
 
 [tool.hatch.envs.default]
+features = ["web"]
 dependencies = [
   "coverage[toml]>=6.5",
   "pytest",
@@ -69,7 +76,7 @@ dependencies = [
   "ruff>=0.16,<0.17",
 ]
 [tool.hatch.envs.lint.scripts]
-typing = "mypy --install-types --non-interactive {args:src/gamest src/gamest_plugins}"
+typing = "mypy --install-types --non-interactive {args:src/gamest src/gamest_plugins src/gamest_web}"
 style = [
   "ruff check {args:.}",
   "black --check --diff {args:.}",
@@ -124,7 +131,7 @@ unfixable = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["gamest", "gamest_plugins"]
+known-first-party = ["gamest", "gamest_plugins", "gamest_web"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -141,7 +148,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source_pkgs = ["gamest", "gamest_plugins"]
+source_pkgs = ["gamest", "gamest_plugins", "gamest_web"]
 branch = true
 parallel = true
 omit = [
@@ -151,6 +158,7 @@ omit = [
 [tool.coverage.paths]
 gamest = ["src/gamest", "*/gamest/src/gamest"]
 gamest_plugins = ["src/gamest_plugins", "*/gamest/src/gamest_plugins"]
+gamest_web = ["src/gamest_web", "*/gamest/src/gamest_web"]
 
 [tool.coverage.report]
 exclude_lines = [
